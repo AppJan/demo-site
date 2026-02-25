@@ -1,0 +1,1465 @@
+from pathlib import Path, PurePosixPath
+
+html = r"""<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ARTIST：通过强化学习实现 LLM 的 Agentic 推理与工具集成（论文深度解读）</title>
+  <meta name="description" content="对论文《Agentic Reasoning and Tool Integration for LLMs via Reinforcement Learning》进行可复现级别的深度解析：动机、建模、算法、实验、结论与锐评。" />
+  <style>
+    :root{
+      --bg:#0b0c0f;
+      --panel:#12141a;
+      --panel2:#161a22;
+      --text:#f5f6f7;
+      --muted:#b7bcc8;
+      --faint:#7f8798;
+      --line:rgba(255,255,255,.08);
+      --accent:#3b82f6;
+      --accent2:#8b5cf6;
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --shadow: 0 20px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+      --radius2: 26px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display","SF Pro Text","Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 15% 0%, rgba(59,130,246,.25), transparent 60%),
+        radial-gradient(1200px 900px at 85% 10%, rgba(139,92,246,.18), transparent 60%),
+        radial-gradient(900px 700px at 50% 90%, rgba(34,197,94,.12), transparent 55%),
+        var(--bg);
+      line-height:1.55;
+      letter-spacing:.2px;
+    }
+    a{ color:inherit; text-decoration:none; }
+    .wrap{ max-width:1200px; margin:0 auto; padding:24px; }
+    .topbar{
+      position:sticky; top:0; z-index:50;
+      backdrop-filter:saturate(140%) blur(18px);
+      background:linear-gradient(to bottom, rgba(11,12,15,.86), rgba(11,12,15,.55));
+      border-bottom:1px solid var(--line);
+    }
+    .topbar-inner{
+      max-width:1200px; margin:0 auto; padding:14px 24px;
+      display:flex; gap:14px; align-items:center; justify-content:space-between;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px; min-width:260px;
+    }
+    .logo{
+      width:38px; height:38px; border-radius:12px;
+      background:linear-gradient(135deg, rgba(59,130,246,.95), rgba(139,92,246,.9));
+      box-shadow: 0 18px 40px rgba(59,130,246,.18);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo:after{
+      content:"";
+      position:absolute; inset:-40%;
+      background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.65), transparent 45%);
+      transform:rotate(15deg);
+    }
+    .brand h1{
+      font-size:14px; margin:0;
+      font-weight:650;
+      color:rgba(245,246,247,.98);
+    }
+    .brand p{
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .search{
+      flex:1;
+      display:flex; justify-content:center;
+    }
+    .searchbox{
+      width:min(520px, 100%);
+      display:flex; gap:10px; align-items:center;
+      background:rgba(255,255,255,.04);
+      border:1px solid var(--line);
+      padding:10px 12px;
+      border-radius:16px;
+    }
+    .searchbox input{
+      flex:1; outline:none; border:none; background:transparent;
+      color:var(--text);
+      font-size:13px;
+    }
+    .kbd{
+      font-family:var(--mono);
+      font-size:11px;
+      color:var(--faint);
+      border:1px solid var(--line);
+      padding:3px 6px;
+      border-radius:8px;
+      background:rgba(0,0,0,.15);
+    }
+    .right{
+      display:flex; align-items:center; gap:10px;
+    }
+    .pill{
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.035);
+      color:var(--muted);
+      font-size:12px;
+      display:flex; gap:8px; align-items:center;
+      cursor:pointer;
+      user-select:none;
+      transition:.2s ease;
+    }
+    .pill:hover{ transform:translateY(-1px); background:rgba(255,255,255,.05); }
+    .hero{
+      padding:36px 0 10px;
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:22px;
+      align-items:stretch;
+    }
+    @media (max-width:980px){
+      .hero{ grid-template-columns:1fr; }
+      .brand{ min-width:auto; }
+      .search{ display:none; }
+    }
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius:var(--radius2);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .card .inner{ padding:22px 22px 18px; }
+    .hero h2{
+      margin:0 0 10px;
+      font-size:32px;
+      line-height:1.16;
+      letter-spacing:-.6px;
+    }
+    .hero .sub{
+      margin:0 0 14px;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .meta{
+      display:flex; flex-wrap:wrap; gap:10px;
+      margin-top:10px;
+    }
+    .tag{
+      display:inline-flex; gap:8px; align-items:center;
+      border:1px solid var(--line);
+      padding:7px 10px;
+      border-radius:999px;
+      background:rgba(0,0,0,.18);
+      color:var(--muted);
+      font-size:12px;
+    }
+    .tag b{ color:rgba(245,246,247,.92); font-weight:650; }
+    .cta{
+      display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;
+    }
+    .btn{
+      border:none;
+      border-radius:14px;
+      padding:10px 12px;
+      font-size:13px;
+      cursor:pointer;
+      transition:.2s ease;
+      display:inline-flex; gap:10px; align-items:center;
+    }
+    .btn-primary{
+      background:linear-gradient(135deg, rgba(59,130,246,.95), rgba(139,92,246,.9));
+      color:white;
+      box-shadow: 0 18px 44px rgba(59,130,246,.22);
+    }
+    .btn-primary:hover{ transform:translateY(-1px); filter:saturate(110%); }
+    .btn-ghost{
+      background:rgba(255,255,255,.04);
+      border:1px solid var(--line);
+      color:var(--text);
+    }
+    .btn-ghost:hover{ transform:translateY(-1px); background:rgba(255,255,255,.06); }
+    .grid{
+      display:grid;
+      grid-template-columns: 320px 1fr;
+      gap:18px;
+      padding:18px 0 44px;
+      align-items:start;
+    }
+    @media (max-width:980px){
+      .grid{ grid-template-columns:1fr; }
+      .toc{ position:relative !important; top:auto !important; }
+    }
+    .toc{
+      position:sticky; top:86px;
+      border-radius:var(--radius);
+      border:1px solid var(--line);
+      background:rgba(18,20,26,.62);
+      backdrop-filter: blur(16px) saturate(140%);
+      overflow:hidden;
+    }
+    .toc .hd{
+      padding:14px 14px 12px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .toc .hd h3{
+      margin:0;
+      font-size:13px;
+      color:rgba(245,246,247,.9);
+      letter-spacing:.2px;
+    }
+    .toc .items{ padding:10px; }
+    .toc a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 10px;
+      border-radius:12px;
+      color:var(--muted);
+      font-size:13px;
+      transition:.15s ease;
+    }
+    .toc a:hover{ background:rgba(255,255,255,.05); color:rgba(245,246,247,.92); }
+    .dot{
+      width:8px; height:8px; border-radius:50%;
+      background:rgba(255,255,255,.12);
+    }
+    .toc a.active .dot{ background:linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .toc a.active{ background:rgba(59,130,246,.12); color:rgba(245,246,247,.95); }
+    main section{
+      scroll-margin-top: 96px;
+      margin-bottom:18px;
+    }
+    .panel{
+      border:1px solid var(--line);
+      background:rgba(18,20,26,.55);
+      backdrop-filter: blur(16px) saturate(140%);
+      border-radius:var(--radius2);
+      overflow:hidden;
+    }
+    .panel .phd{
+      padding:18px 18px 12px;
+      border-bottom:1px solid var(--line);
+      display:flex; gap:10px; align-items:flex-start; justify-content:space-between;
+    }
+    .panel h3{
+      margin:0;
+      font-size:18px;
+      letter-spacing:-.2px;
+    }
+    .panel .hint{
+      margin:4px 0 0;
+      color:var(--muted);
+      font-size:13px;
+    }
+    .panel .pbd{ padding:18px; }
+    .cols{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+    }
+    @media (max-width:980px){ .cols{ grid-template-columns:1fr; } }
+    .kpi{
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.03);
+      border-radius:18px;
+      padding:14px;
+    }
+    .kpi .t{ font-size:12px; color:var(--muted); }
+    .kpi .v{ font-size:20px; margin-top:6px; font-weight:700; letter-spacing:-.3px;}
+    .kpi .d{ font-size:12px; color:var(--faint); margin-top:6px; }
+    .callout{
+      border:1px solid rgba(59,130,246,.25);
+      background:linear-gradient(180deg, rgba(59,130,246,.10), rgba(59,130,246,.04));
+      border-radius:18px;
+      padding:14px 14px;
+      margin:12px 0;
+    }
+    .callout b{ color:rgba(245,246,247,.95); }
+    .list{
+      margin:10px 0 0;
+      padding-left:18px;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .list li{ margin:8px 0; }
+    .hr{
+      height:1px;
+      background:var(--line);
+      margin:14px 0;
+    }
+    .tabs{
+      display:flex; gap:8px; flex-wrap:wrap;
+      margin-top:4px;
+    }
+    .tab{
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.03);
+      color:var(--muted);
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+      transition:.15s ease;
+    }
+    .tab.active{
+      background:rgba(59,130,246,.14);
+      border-color:rgba(59,130,246,.28);
+      color:rgba(245,246,247,.95);
+    }
+    .accordion{
+      border:1px solid var(--line);
+      border-radius:18px;
+      overflow:hidden;
+      background:rgba(255,255,255,.02);
+      margin:10px 0;
+    }
+    .acc-hd{
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      padding:12px 14px;
+      cursor:pointer;
+    }
+    .acc-hd h4{ margin:0; font-size:14px; }
+    .acc-hd span{ color:var(--faint); font-size:12px; }
+    .acc-bd{
+      padding:0 14px 14px;
+      color:var(--muted);
+      font-size:14px;
+      display:none;
+    }
+    .accordion.open .acc-bd{ display:block; }
+    .codebox{
+      border:1px solid var(--line);
+      background:rgba(0,0,0,.20);
+      border-radius:16px;
+      overflow:hidden;
+      margin:10px 0;
+    }
+    pre{
+      margin:0;
+      padding:12px 14px;
+      overflow:auto;
+      font-family:var(--mono);
+      font-size:12px;
+      color:rgba(245,246,247,.92);
+      line-height:1.45;
+      white-space:pre;
+    }
+    .codebar{
+      padding:10px 12px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--line);
+      color:var(--muted);
+      font-size:12px;
+      gap:10px;
+    }
+    .copy{
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.03);
+      color:rgba(245,246,247,.9);
+      border-radius:12px;
+      padding:6px 10px;
+      cursor:pointer;
+      font-size:12px;
+      transition:.15s ease;
+    }
+    .copy:hover{ background:rgba(255,255,255,.06); transform:translateY(-1px); }
+    .figure{
+      border:1px solid var(--line);
+      border-radius:18px;
+      overflow:hidden;
+      background:rgba(255,255,255,.02);
+      margin:12px 0;
+    }
+    .figure .cap{
+      padding:10px 12px;
+      border-top:1px solid var(--line);
+      color:var(--muted);
+      font-size:13px;
+    }
+    .placeholder{
+      aspect-ratio: 16/9;
+      display:flex; align-items:center; justify-content:center;
+      background:
+        radial-gradient(600px 280px at 30% 30%, rgba(59,130,246,.18), transparent 55%),
+        radial-gradient(520px 320px at 70% 60%, rgba(139,92,246,.14), transparent 55%),
+        rgba(0,0,0,.18);
+      color:rgba(245,246,247,.9);
+      font-size:12px;
+      font-family:var(--mono);
+      padding:14px;
+      text-align:center;
+    }
+    .twofig{
+      display:grid; grid-template-columns:1fr 1fr; gap:12px;
+    }
+    @media (max-width:980px){ .twofig{ grid-template-columns:1fr; } }
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.03);
+      color:var(--muted);
+      font-size:12px;
+      margin:4px 8px 0 0;
+    }
+    .badge i{
+      width:10px; height:10px; border-radius:50%;
+      background:rgba(255,255,255,.14);
+      display:inline-block;
+    }
+    .badge.good i{ background:rgba(34,197,94,.85); }
+    .badge.warn i{ background:rgba(245,158,11,.9); }
+    .badge.bad i{ background:rgba(239,68,68,.85); }
+    .footer{
+      margin:26px 0 50px;
+      color:var(--faint);
+      font-size:12px;
+      text-align:center;
+    }
+    .toast{
+      position:fixed;
+      left:50%; bottom:22px;
+      transform:translateX(-50%);
+      background:rgba(18,20,26,.92);
+      border:1px solid var(--line);
+      border-radius:999px;
+      padding:10px 12px;
+      color:rgba(245,246,247,.92);
+      font-size:12px;
+      display:none;
+      box-shadow: var(--shadow);
+      z-index:999;
+    }
+    .toast.show{ display:flex; gap:10px; align-items:center; }
+    .mini{
+      font-size:12px;
+      color:var(--muted);
+    }
+    .term{
+      border-bottom:1px dashed rgba(255,255,255,.25);
+      cursor:help;
+      position:relative;
+      color:rgba(245,246,247,.92);
+    }
+    .tip{
+      position:absolute;
+      left:0; top:120%;
+      width:min(360px, 70vw);
+      background:rgba(18,20,26,.95);
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:10px 10px;
+      color:var(--muted);
+      font-size:12px;
+      box-shadow: var(--shadow);
+      display:none;
+      z-index:50;
+    }
+    .term:hover .tip{ display:block; }
+    .muted{ color:var(--muted); }
+    .math-note{
+      color:var(--muted);
+      font-size:13px;
+      margin-top:8px;
+    }
+  </style>
+
+  <!-- MathJax: LaTeX inline/block rendering -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(','\\)'], ['$', '$']],
+        displayMath: [['\\[','\\]'], ['$$','$$']],
+        processEscapes: true
+      },
+      options: {
+        renderActions: {
+          addMenu: [0, '', ''] // 去掉右键菜单（更像 Apple 的“安静”体验）
+        }
+      }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>ARTIST 论文深度解读</h1>
+          <p>Agentic Reasoning + RL + Tool Integration</p>
+        </div>
+      </div>
+
+      <div class="search">
+        <div class="searchbox" role="search">
+          <span class="mini">🔎</span>
+          <input id="q" placeholder="搜索：比如“GRPO”、“reward”、“BFCL”..." />
+          <span class="kbd">⌘K</span>
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="pill" id="toggleDense" title="切换：更紧凑/更舒展">
+          <span>🪄</span><span>布局</span>
+        </div>
+        <div class="pill" id="toggleMath" title="切换：隐藏/显示公式（MathJax）">
+          <span>∑</span><span>公式</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="hero">
+      <div class="card">
+        <div class="inner">
+          <h2>ARTIST：用<span class="term">Outcome-based RL<div class="tip">论文核心：只用“结果”级别奖励（不需要逐步标注），通过 GRPO 学出更会用工具的 agentic 策略。</div></span>训练出会“自己决定何时用工具”的 LLM</h2>
+          <p class="sub">
+            论文：<span class="muted">Agentic Reasoning and Tool Integration for LLMs via Reinforcement Learning</span>（arXiv:2505.01441v1，2025-04-28）
+          </p>
+          <div class="meta">
+            <span class="tag"><b>关键词</b> Agentic RL / GRPO / Tool Use / Function Calling</span>
+            <span class="tag"><b>基座模型</b> Qwen2.5-7B / 14B Instruct</span>
+            <span class="tag"><b>两大任务</b> 数学推理 + 多轮函数调用</span>
+          </div>
+          <div class="cta">
+            <button class="btn btn-primary" onclick="scrollToId('motivation')">开始阅读</button>
+            <button class="btn btn-ghost" onclick="scrollToId('repro')">直达复现清单</button>
+            <button class="btn btn-ghost" onclick="scrollToId('review')">直达锐评</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="inner">
+          <div class="cols">
+            <div class="kpi">
+              <div class="t">数学推理：相对 Base 的最大绝对提升</div>
+              <div class="v">+22%</div>
+              <div class="d">例如 AMC：14B Base 0.33 → ARTIST 0.55</div>
+            </div>
+            <div class="kpi">
+              <div class="t">函数调用：τ-bench（Airline）提升</div>
+              <div class="v">0.12 → 0.26</div>
+              <div class="d">约“翻倍”提升（Pass@1）</div>
+            </div>
+          </div>
+          <div class="hr"></div>
+          <div class="callout">
+            <b>一句话总结：</b>ARTIST 把「思考」和「调用工具/环境」混在同一条 rollout 里，然后用 GRPO 只看最终结果来训练，使模型学到：
+            <span class="badge good"><i></i>何时需要工具</span>
+            <span class="badge good"><i></i>如何写出可执行的工具调用</span>
+            <span class="badge good"><i></i>如何用工具输出反哺后续推理</span>
+          </div>
+          <p class="mini">提示：本页所有公式支持 LaTeX（行内不换行），可用右上角“公式”开关快速对比纯文本阅读。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <aside class="toc" id="toc">
+        <div class="hd">
+          <h3>目录</h3>
+          <span class="mini" id="progress">0%</span>
+        </div>
+        <div class="items" id="tocItems">
+          <a href="#motivation"><span class="dot"></span>研究动机与意义</a>
+          <a href="#overview"><span class="dot"></span>方法总览：ARTIST 结构</a>
+          <a href="#math"><span class="dot"></span>数学表示与建模</a>
+          <a href="#rl"><span class="dot"></span>GRPO 与训练算法</a>
+          <a href="#reward"><span class="dot"></span>奖励设计与 Masking</a>
+          <a href="#repro"><span class="dot"></span>实验与复现细节（含 Appendix）</a>
+          <a href="#results-math"><span class="dot"></span>实验结果：数学推理</a>
+          <a href="#results-fc"><span class="dot"></span>实验结果：函数调用</a>
+          <a href="#analysis"><span class="dot"></span>指标分析与行为洞察</a>
+          <a href="#ablations"><span class="dot"></span>关键对照与可疑点</a>
+          <a href="#review"><span class="dot"></span>我的锐评（优势/不足/改进）</a>
+        </div>
+      </aside>
+
+      <main id="content">
+
+        <!-- Motivation -->
+        <section id="motivation" class="panel">
+          <div class="phd">
+            <div>
+              <h3>研究动机与意义：为什么要做 ARTIST？</h3>
+              <p class="hint">核心痛点：纯文本推理 + 静态知识，会在“需要外部计算/检索/交互”的任务上崩。</p>
+            </div>
+            <div class="tabs" aria-label="motivation tabs">
+              <div class="tab active" data-tab="mot1">问题</div>
+              <div class="tab" data-tab="mot2">为什么现有方法不够</div>
+              <div class="tab" data-tab="mot3">本文贡献</div>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="tabpane" id="mot1">
+              <ul class="list">
+                <li><b>LLM 的“静态内知识”限制：</b>遇到需要精确计算、时效信息、结构化操作时，容易产生错误/幻觉。</li>
+                <li><b>真实世界任务本质是“交互式”：</b>很多问题不是一次性写完答案，而是需要反复：计划→调用工具→读结果→修正→再调用。</li>
+                <li><b>工具/环境是必要能力：</b>例如数学中用 SymPy/NumPy 做符号与数值计算；函数调用中要跟 API 往返多轮、跟踪状态。</li>
+              </ul>
+              <div class="figure">
+                <img src="1.png" alt="ARTIST 架构: R (Reasoning) → T (Tool) → O (Output) 循环" style="width:100%; height:auto; display:block;">
+                <div class="cap">Figure 1：ARTIST 的“交错式”轨迹：模型思考、发起工具调用、读工具输出，再继续思考。</div>
+              </div>
+            </div>
+
+            <div class="tabpane" id="mot2" style="display:none">
+              <ul class="list">
+                <li><b>Prompt/heuristic 工具调用很脆：</b>靠手写提示词或固定规则，难以泛化到更复杂、未见过、或工具会失败的情境。</li>
+                <li><b>SFT 需要高质量轨迹标注：</b>要标每一步“该用什么工具、参数是什么、下一步怎么做”，数据成本高、覆盖不全。</li>
+                <li><b>已有 RL 强推理多在“纯文本”：</b>强化学习让 CoT 更长更连贯，但仍主要依赖内部知识，遇到外部计算/检索仍会错。</li>
+              </ul>
+              <div class="callout">
+                <b>作者的定位：</b>想要一个“可扩展、数据高效、能自适应”的工具使用框架——最好不需要 step-level 监督，而是只靠 outcome reward 自己学会工具策略。
+              </div>
+            </div>
+
+            <div class="tabpane" id="mot3" style="display:none">
+              <ul class="list">
+                <li><b>统一框架：</b>把 agentic 推理 + 动态工具/环境交互 + 强化学习（GRPO）紧耦合在一起。</li>
+                <li><b>关键设计：</b>工具输出是确定性的，训练时如果不处理会让模型“拟合工具输出”；ARTIST 用 <b>loss masking</b> 只对模型生成 token 反传梯度。</li>
+                <li><b>广泛评测：</b>数学（MATH-500 / AMC / AIME / Olympiad）与函数调用（BFCL v3 / τ-bench），7B/14B 多尺度、多 baseline 对比。</li>
+              </ul>
+              <div class="callout">
+                <b>意义（significance）：</b>把 LLM 从“写字的推理器”推进到“能在推理中做动作的 agent”，并且用 RL 学到「何时/如何用工具」这类策略性能力。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Overview -->
+        <section id="overview" class="panel">
+          <div class="phd">
+            <div>
+              <h3>方法总览：ARTIST 结构到底长啥样？</h3>
+              <p class="hint">一句话：在同一条 rollout 里交错出现文本推理、工具调用、工具输出，最后用 outcome reward 做 RL。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="callout">
+              <b>轨迹结构（最关键）：</b>推理链由四类片段交错组成：
+              <span class="badge"><i></i>&lt;think&gt;…&lt;/think&gt;</span>
+              <span class="badge"><i></i>&lt;tool_name&gt;…&lt;/tool_name&gt;</span>
+              <span class="badge"><i></i>&lt;output&gt;…&lt;/output&gt;</span>
+              <span class="badge"><i></i>&lt;answer&gt;…&lt;/answer&gt;</span>
+            </div>
+
+            
+              <div class="figure">
+                <img src="2.png" alt="ARTIST 训练流程概览" style="width:100%;height:auto;display:block;">
+                <div class="cap">Figure 2：ARTIST 方法学：R/T/O 交错的 rollouts + outcome-based rewards + GRPO。</div>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>读懂 Figure 1/2：把“工具”当作 action space</h4>
+                <span>点击折叠/展开</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li>传统 LLM 推理：只有 token-level action（吐下一个 token）。</li>
+                  <li>ARTIST 把“调用工具/环境”也纳入可选动作：模型在 rollout 中可以生成一个 <code>&lt;python&gt;</code> 或 <code>&lt;tool&gt;</code> 的调用片段。</li>
+                  <li>系统执行后把结果回填进轨迹：这部分 token 属于环境输出，因此训练时要区分“谁生成的”。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="codebox">
+              <div class="codebar">
+                <span>最小示例：数学任务中的交错结构（来自论文 Appendix B 的示例思路）</span>
+                <button class="copy" data-copy="ex-rt0">复制</button>
+              </div>
+              <pre id="ex-rt0">&lt;think&gt;先推导...如果公式很复杂，改用 SymPy 验证&lt;/think&gt;
+&lt;python&gt;
+from sympy import symbols, integrate, log
+x = symbols('x')
+print(integrate(log(1+x)/x, (x, 0, 1)))
+&lt;/python&gt;
+&lt;output&gt;pi**2/12&lt;/output&gt;
+&lt;think&gt;将工具输出带回推理链，给出最终答案&lt;/think&gt;
+&lt;answer&gt;\(\frac{\pi^2}{12}\)&lt;/answer&gt;</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Mathematical representation -->
+        <section id="math" class="panel">
+          <div class="phd">
+            <div>
+              <h3>数学表示与建模：把“会用工具的 agent”写成 RL 问题</h3>
+              <p class="hint">这篇论文的数学部分主要在 GRPO 目标函数 + “mask 工具输出 token” 的改造。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="callout">
+              <b>建模视角：</b>把一次任务 \(q\) 看作环境 episode；策略 \(\pi_\theta\) 产生一条包含推理与工具调用的序列 \(y\)；最终得到 outcome reward \(R(y)\)。
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>符号定义（建议你对照论文看）</h4>
+                <span>点击折叠/展开</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li>问题/输入：\(x\) 或 \(q\)</li>
+                  <li>group 采样：\(\{y_1,\dots,y_G\}\)（从旧策略 \(\pi_{\text{old}}\) 采样）</li>
+                  <li>优势：\(\hat{A}_{i,t}\)（基于同组输出相对 reward 计算）</li>
+                  <li>重要性权重：\(\frac{\pi_\theta(y_{i,t}\mid x,y_{i,&lt;t};R)}{\pi_{\text{old}}(y_{i,t}\mid x,y_{i,&lt;t};R)}\)</li>
+                  <li>KL 正则：\(D_{\mathrm{KL}}[\pi_\theta\|\pi_{\text{ref}}]\)</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="math-note">
+              下面把论文的 GRPO 目标（式(1)）原样用 LaTeX 排版。注意：这是 token-level 目标，但 ARTIST 会对工具输出 token 做 mask，使梯度只作用在模型生成的部分。
+            </div>
+
+            $$
+            J_{\text{GRPO}}(\theta)=\mathbb{E}_{x\sim D,\{y_i\}_{i=1}^{G}\sim \pi_{\text{old}}(\cdot\mid x;R)}\left[
+            \frac{1}{G}\sum_{i=1}^{G}\frac{1}{|y_i|}\sum_{t=1}^{|y_i|}\min\left(
+            r_{i,t}\,\hat{A}_{i,t},
+            \mathrm{clip}(r_{i,t},1-\epsilon,1+\epsilon)\,\hat{A}_{i,t}
+            \right)
+            -\beta D_{\mathrm{KL}}(\pi_\theta\|\pi_{\text{ref}})
+            \right]
+            $$
+
+            <div class="accordion">
+              <div class="acc-hd">
+                <h4>为什么需要“Mask 工具输出 token”？</h4>
+                <span>核心工程点</span>
+              </div>
+              <div class="acc-bd">
+                <p>
+                  在 ARTIST 的 rollout 里，序列 \(y\) 包含三类 token：模型生成（推理/调用/回答）、工具输出（环境返回）、以及模板标签。
+                  如果对整条序列统一做 token-level policy gradient，会让模型去“拟合”工具输出（例如 Python 执行结果），这既不合理也会污染训练信号。
+                </p>
+                <p>
+                  因此 ARTIST 用 masking 函数 \(M\) 在 loss 计算时<strong>屏蔽</strong>来自 <code>&lt;output&gt;...&lt;/output&gt;</code>（或 <code>&lt;tool_result&gt;</code>）内的 token，
+                  让梯度仅作用在模型的决策（何时调用、怎么写代码/参数、如何整合输出）上。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RL algorithm -->
+        <section id="rl" class="panel">
+          <div class="phd">
+            <div>
+              <h3>GRPO 与训练算法：Algorithm 1 到底在干嘛？</h3>
+              <p class="hint">重点：group 采样 + outcome reward + token masking。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="callout">
+              <b>GRPO 的卖点：</b>相比 PPO 去掉 critic（不训练 value function），用同一组样本的相对回报估 baseline，训练更省、更稳，且适合 outcome reward。
+            </div>
+
+            <div class="codebox">
+              <div class="codebar">
+                <span>Algorithm 1（论文伪代码的忠实转写，便于复现时对齐）</span>
+                <button class="copy" data-copy="algo1">复制</button>
+              </div>
+              <pre id="algo1">Require: policy πθ, old policy πold, dataset D, group size G, masking function M
+for each training iteration:
+  for each task q in batch:
+    sample G rollouts {y1..yG} ~ πold(·|q)
+    for each rollout yi:
+      init reasoning chain
+      while not end:
+        generate next segment: &lt;think&gt;... or &lt;tool_name&gt;...
+        if tool invoked:
+          call environment/tool -> get &lt;output&gt;...
+          append output to chain
+      compute outcome reward R(yi)
+    compute groupwise advantages Âi,t for all yi
+    compute importance weights ri,t
+    apply loss masking M to exclude tool output tokens
+    compute GRPO loss and update πθ</pre>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>ARTIST 的 rollout：为什么说它“agentic”？</h4>
+                <span>三点看懂</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>可选动作不止“吐 token”：</b>在任意时刻可选择继续推理，或调用某个工具/环境。</li>
+                  <li><b>状态在轨迹里显式可见：</b>工具输出被写进同一条 chain（可解释、可 debug）。</li>
+                  <li><b>学习信号只看最终结果：</b>不需要标注“第 3 步要用 SymPy”，模型通过 reward 自己学出策略。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Reward -->
+        <section id="reward" class="panel">
+          <div class="phd">
+            <div>
+              <h3>奖励设计：不止“答案对不对”，还要“格式对不对、工具能不能跑”</h3>
+              <p class="hint">ARTIST 的 reward 设计分任务：数学推理 vs 函数调用各自不同。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="cols">
+              <div class="kpi">
+                <div class="t">数学任务 reward 组成</div>
+                <div class="v">Answer + Format + ToolExec</div>
+                <div class="d">Answer=2/0；Format=0.5(松)+0.5(严)；ToolExec∈[0,1]</div>
+              </div>
+              <div class="kpi">
+                <div class="t">函数调用 reward 组成</div>
+                <div class="v">State + Function + Format</div>
+                <div class="d">State_max=0.5；Func_max=0.5；Format≤0.2</div>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>数学推理（Complex Math Reasoning）的 reward（论文第 6-7 页）</h4>
+                <span>可复现要点</span>
+              </div>
+              <div class="acc-bd">
+                <p><b>Answer Reward：</b>若最终答案一致则 \(R_{\text{answer}}=2\)，否则 0。</p>
+                <p><b>Format Reward：</b>鼓励输出包含并正确嵌套 <code>&lt;think&gt;</code>、<code>&lt;python&gt;</code>、<code>&lt;output&gt;</code>、<code>&lt;answer&gt;</code> 四对标签。
+                  松弛：每对 0.125，总计最多 0.5；严格：若顺序与嵌套完全符合再给 0.5。</p>
+                <p><b>Tool Execution Reward：</b>定义为成功执行比例：\(R_{\text{tool}}=\frac{\mathrm{Tool}_{\text{success}}}{\mathrm{Tool}_{\text{total}}}\)，鼓励写出可跑的代码。</p>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <div class="acc-hd">
+                <h4>函数调用（Multi-turn Function Calling）的 reward（论文第 7-8 页）</h4>
+                <span>对齐 benchmark 规则</span>
+              </div>
+              <div class="acc-bd">
+                <p><b>State Reward：</b>鼓励正确维护多轮状态：
+                  \(R_{\text{state}}=SR_{\max}\cdot\frac{\mathrm{State}_{\text{match}}}{\mathrm{State}_{\text{total}}}\)，其中 \(SR_{\max}=0.5\)。</p>
+                <p><b>Function Reward：</b>鼓励正确工具调用序列：
+                  \(R_{\text{function}}=FR_{\max}\cdot\frac{\mathrm{Functions}_{\text{matched}}}{\mathrm{Functions}_{\text{total}}}\)，其中 \(FR_{\max}=0.5\)。</p>
+                <p><b>Format Reward：</b>鼓励用 <code>&lt;reasoning&gt;</code> 和 <code>&lt;tool&gt;</code> 结构化输出（松 0.1 + 严 0.1）。</p>
+              </div>
+            </div>
+
+            <div class="callout">
+              <b>我认为这里很关键的“隐含设计选择”：</b>Format reward 看似“教模型学标签”，但实际上它在帮系统把 rollout 结构固定下来，
+              使工具执行器可解析；同时也给 RL 一个更稳定的训练信号（减少无效样本）。
+            </div>
+          </div>
+        </section>
+
+        <!-- Repro -->
+        <section id="repro" class="panel">
+          <div class="phd">
+            <div>
+              <h3>实验与复现细节：把 Appendix 抠出来，尽可能做到可复现</h3>
+              <p class="hint">这里以“你要自己训练一个 ARTIST”为目标，按实验设置拆成 checklist。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="callout">
+              <b>复现前提：</b>作者表示代码与超参将发布（论文注释）。本页基于论文已给出的训练/采样/硬件信息整理。
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>任务 1：复杂数学推理（Python Tool）</h4>
+                <span>训练集 / 评测集 / 指标</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>训练数据：</b>20,000 道数学文字题，主要来自 NuminaMath；每题有最终答案，支持 outcome reward（无中间步骤监督）。</li>
+                  <li><b>评测数据：</b>MATH-500、AIME、AMC、Olympiad Bench；指标为 Pass@1（答案精确匹配）。</li>
+                  <li><b>工具：</b>Python 解释器（用 <code>exec()</code> 执行）；可用 SymPy；输出要求显式 <code>print</code>。</li>
+                  <li><b>rollout 模板（Appendix A）：</b>要求严格按标签组织：<code>&lt;think&gt;</code> → <code>&lt;python&gt;</code> → <code>&lt;output&gt;</code> → <code>&lt;answer&gt;</code>。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>数学推理：实现细节（Implementation Details + Appendix C.1）</h4>
+                <span>超参数</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>基座：</b>Qwen2.5-7B-Instruct / Qwen2.5-14B-Instruct。</li>
+                  <li><b>RL 算法：</b>GRPO。</li>
+                  <li><b>采样：</b>每题 6 条 rollouts；temperature=1.0；最大输出长度 8000 tokens（高预算，以容纳长推理）。</li>
+                  <li><b>优化器：</b>Adam，\(\beta_1=0.9,\beta_2=0.99\)，weight decay=0.01。</li>
+                  <li><b>学习率：</b>\(10^{-6}\)。</li>
+                  <li><b>batch size：</b>8。</li>
+                  <li><b>训练步数：</b>到 100 steps（论文写法为 “upto 100 steps”，可能受算力约束）。</li>
+                  <li><b>硬件：</b>4×A100 80GB；训练约 20 小时。</li>
+                  <li><b>工具反馈分类：</b>成功有输出 / 成功但无 print（输出为空）/ 编译失败返回 error。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <div class="acc-hd">
+                <h4>任务 2：多轮函数调用（BFCL v3 / τ-bench）</h4>
+                <span>训练/验证/评测</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>训练数据：</b>BFCL v3 multi-turn base 类别中 100 个标注任务；另 100 个作验证。</li>
+                  <li><b>评测：</b>BFCL v3 子集（Missing parameters / Missing function / Long context）+ τ-bench（Airline 50, Retail 115）。</li>
+                  <li><b>指标：</b>Pass@1（最终回答正确且环境 state 匹配 ground truth）。</li>
+                  <li><b>输出协议（Appendix A）：</b>先 <code>&lt;reasoning&gt;</code> 再 <code>&lt;tool&gt;</code>，<code>&lt;tool&gt;</code> 内写 JSON 命令列表；系统用 <code>&lt;tool_result&gt;</code> 回填结果。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>函数调用：实现细节（Implementation Details + Appendix C.2）</h4>
+                <span>超参数</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>基座：</b>Qwen2.5-7B-Instruct。</li>
+                  <li><b>RL 算法：</b>GRPO。</li>
+                  <li><b>采样：</b>每题 8 条 rollouts；temperature=0.9（正文曾提到 1.0，这里 Appendix 给 0.9；以 Appendix 为准）。</li>
+                  <li><b>上下文窗：</b>16384 tokens；每 rollout 最大 response 长度 2048 tokens；超过长度的 rollout loss mask。</li>
+                  <li><b>batch size：</b>每 GPU 8，使用 3 GPUs 训练；梯度累积每 4 steps。</li>
+                  <li><b>学习率：</b>\(10^{-6}\)；Adam（\(\beta_1=0.9,\beta_2=0.99\)），weight decay=0.01。</li>
+                  <li><b>lr schedule：</b>constant + 20 warm-up steps。</li>
+                  <li><b>用户轮数：</b>训练时每任务 user turns=1（控制复杂度）。</li>
+                  <li><b>硬件：</b>4×A100 80GB；训练约 34 小时。</li>
+                  <li><b>代码基础：</b>基于 Verl 与 verifier 类库构建。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="codebox">
+              <div class="codebar">
+                <span>可直接复用的 Prompt 模板（论文 Appendix A 的“可抄版本”）</span>
+                <button class="copy" data-copy="prompts">复制</button>
+              </div>
+              <pre id="prompts">[Math Prompt]
+You are a helpful assistant that can solve complex math problems step by step with the help of a python executor tool.
+... (略)
+Output must be structured as:
+&lt;think&gt;...&lt;/think&gt;&lt;python&gt;...&lt;/python&gt;&lt;output&gt;...&lt;/output&gt;...&lt;answer&gt;...&lt;/answer&gt;
+
+[Function Calling Prompt]
+You are an expert in composing functions. You are given a question ... and a set of possible functions.
+For each step:
+1) &lt;reasoning&gt;...&lt;/reasoning&gt;
+2) if needed: &lt;tool&gt; [ {"name": "...", "args": {...}}, ... ] &lt;/tool&gt;
+3) system returns: &lt;tool_result&gt;...&lt;/tool_result&gt;
+You SHOULD NOT include any other text in the response.</pre>
+            </div>
+
+            <div class="callout">
+              <b>复现建议（我加的）：</b>
+              <ul class="list">
+                <li>把“工具执行器”做成 deterministic 且可返回结构化错误（可训练出 self-correction）。</li>
+                <li>确保 masking 逻辑严格：只 mask 工具输出，不 mask 工具调用 JSON 本身（否则学不会正确格式）。</li>
+                <li>日志里记录：每条 rollout 的 tool call 次数、成功率、reasoning length，方便对照论文的 Figure 5/8 指标分析。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Results: Math -->
+        <section id="results-math" class="panel">
+          <div class="phd">
+            <div>
+              <h3>实验结果：复杂数学推理（MATH-500 / AMC / AIME / Olympiad）</h3>
+              <p class="hint">重点：ARTIST 对“更难”的数据集提升更大，说明它学会了更策略性地用工具。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="callout">
+              <b>核心结论：</b>难题上（AMC/AIME/Olympiad）提升显著；相对简单（MATH-500）提升较小，说明 ARTIST 会“选择性少用工具”。
+            </div>
+
+            <div class="figure">
+              <img src="3.png" alt="7B/14B 四数据集对比" style="width:100%;height:auto;display:block;">
+              <div class="cap">Figure 3/4：ARTIST 在 AMC/AIME/Olympiad 上提升更明显。</div>
+            </div>
+
+            <div class="math-note">
+              关键表格（Table 1）按 LaTeX 呈现如下（Pass@1）。
+            </div>
+
+            $$
+            \begin{array}{l|cccc}
+            \textbf{Method} & \textbf{MATH-500} & \textbf{AIME} & \textbf{AMC} & \textbf{Olympiad} \\ \hline
+            \text{GPT-4o} & 0.630 & 0.080 & 0.430 & 0.290 \\
+            \text{DeepSeek-R1-Distill-Qwen-7B} & 0.858 & 0.211 & 0.675 & 0.395 \\
+            \text{DeepSeek-R1} & 0.850 & 0.300 & 0.810 & 0.460 \\ \hline
+            \text{NuminaMath-TIR-7B} & 0.530 & 0.060 & 0.240 & 0.190 \\
+            \text{ToRA-7B} & 0.410 & 0.000 & 0.070 & 0.130 \\
+            \text{ToRA-Code-7B} & 0.460 & 0.000 & 0.100 & 0.160 \\
+            \text{Qwen2.5-7B (PAL)} & 0.100 & 0.000 & 0.050 & 0.020 \\ \hline
+            \text{Qwen2.5-7B-Instruct (Base)} & 0.620 & 0.040 & 0.350 & 0.210 \\
+            \text{Qwen2.5-14B-Instruct (Base)} & 0.700 & 0.060 & 0.330 & 0.240 \\ \hline
+            \text{7B + Python Tool (Prompt)} & 0.629 & 0.122 & 0.349 & 0.366 \\
+            \text{14B + Python Tool (Prompt)} & 0.671 & 0.100 & 0.410 & 0.371 \\ \hline
+            \textbf{7B + ARTIST} & \textbf{0.676} & \textbf{0.156} & \textbf{0.470} & \textbf{0.379} \\
+            \textbf{14B + ARTIST} & \textbf{0.726} & \textbf{0.122} & \textbf{0.550} & \textbf{0.420} \\
+            \end{array}
+            $$
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>读表要点：到底赢在哪？</h4>
+                <span>关键 insights</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li>对比 <b>Base + Tools（只靠 prompt）</b>：即使给了 Python 工具，模型也不一定会“恰当使用”，经常要么乱用要么不用；ARTIST 通过 RL 学出“更会用工具”的策略，因此稳压。</li>
+                  <li>对比 <b>Tool-augmented OS 模型</b>（ToRA/Numina/PAL）：它们有工具能力，但多依赖 SFT/特定数据；ARTIST 的差异是 “tool use 是 RL 学出来的策略”。</li>
+                  <li>对比 <b>GPT-4o</b>：7B/14B 甚至能压过 GPT-4o（至少在这些 benchmark 上），强调“策略 + 工具”可以弥补模型规模差距。</li>
+                </ul>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- Results: Function Calling -->
+        <section id="results-fc" class="panel">
+          <div class="phd">
+            <div>
+              <h3>实验结果：多轮函数调用（BFCL v3 / τ-bench）</h3>
+              <p class="hint">这里更像真实 agent：要跟踪状态、处理缺参、甚至面对“缺函数”的拒绝场景。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="figure">
+              <img src="4.png" alt="τ-bench 与 BFCL v3 对比" style="width:100%;height:auto;display:block;">
+              <div class="cap">Figure 6：ARTIST 在 τ-bench 和 BFCL v3（尤其 Long Context）提升明显。</div>
+            </div>
+
+            <div class="math-note">关键表格（Table 2）用 LaTeX 呈现（Pass@1）。</div>
+
+            $$
+            \begin{array}{l|cc|ccc}
+            \textbf{Method} & \textbf{\tau\text{-bench Airline}} & \textbf{\tau\text{-bench Retail}} &
+            \textbf{BFCL Missing Func} & \textbf{BFCL Missing Params} & \textbf{BFCL Long Ctx} \\ \hline
+            \text{GPT-4o} & 0.460 & 0.604 & 0.410 & 0.355 & 0.545 \\
+            \text{Llama-3-70B*} & 0.148 & 0.144 & 0.130 & 0.105 & 0.095 \\
+            \text{Deepseek-R1} & - & - & 0.155 & 0.110 & 0.115 \\
+            \text{Qwen2.5-72B-Instruct} & - & - & 0.245 & 0.200 & 0.155 \\ \hline
+            \text{Qwen2.5-7B-Instruct (Base)} & 0.120 & 0.180 & 0.085 & 0.060 & 0.040 \\
+            \text{Base + Reasoning Prompt} & 0.120 & 0.200 & 0.105 & 0.055 & 0.055 \\ \hline
+            \textbf{7B + ARTIST} & \textbf{0.260} & \textbf{0.240} & \textbf{0.105} & \textbf{0.065} & \textbf{0.130} \\
+            \end{array}
+            $$
+
+            <div class="callout">
+              <b>读表结论：</b>ARTIST 在 τ-bench（尤其 Airline）几乎“翻倍”；在 BFCL 的 Long Context 提升也非常显著（0.04 → 0.13）。
+              Missing Function/Params 的提升较小，可能是数据与 reward 定义更偏“规则对齐”，上限受限。
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>案例直觉：为什么 Long Context 提升更大？</h4>
+                <span>我的解释</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li>Long Context 的难点不是“知道哪个函数”，而是“持续维护状态 + 抗遗忘 + 纠错”。</li>
+                  <li>ARTIST 的 state reward + function reward 明确奖励“过程正确”，而不是靠 prompt 祈祷模型别忘。</li>
+                  <li>rollout 里显式包含 tool_result 的错误信息，使模型可学习 self-correction（先修依赖再重试）。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Analysis -->
+        <section id="analysis" class="panel">
+          <div class="phd">
+            <div>
+              <h3>指标分析与行为洞察：更长推理、更会用工具、更快完成任务</h3>
+              <p class="hint">论文用了额外指标证明“不是偶然答对”，而是学到了可解释的 agentic 行为。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="figure">
+              <img src="5.png" alt="数学任务三指标对比" style="width:100%;height:auto;display:block;">
+              <div class="cap">Figure 5：在 AMC/AIME 上，ARTIST 的 reward score 大幅提升，并显著增加 tool calls 与推理长度。</div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>数学指标（Figure 5）怎么读？</h4>
+                <span>三条关键结论</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>Reward score 大涨：</b>例如 AMC：Base+Tools ≈ 0.9 → ARTIST ≈ 2.8（接近三倍）；AIME 也接近四倍。</li>
+                  <li><b>工具调用数上升且“难题更明显”：</b>AIME 上 Base 平均 0.3 次工具调用，而 ARTIST 超过 3 次；但在相对简单的 MATH-500，ARTIST 反而减少不必要调用。</li>
+                  <li><b>推理更长：</b>响应长度显著增长（尤其 AIME），显示模型不再“赌答案”，而是做更充分的步骤化推理。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="figure">
+              <img src="6.png" alt="函数调用 reward 曲线与 τ-bench 指标" style="width:100%;height:auto;display:block;">
+              <img src="7.png" alt="函数调用 reward 曲线与 τ-bench 指标" style="width:100%;height:auto;display:block;">
+              <div class="cap">Figure 7/8：ARTIST reward 随训练上升，并在 τ-bench 展示“更深思考、更正确调用、更少步完成”。</div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>τ-bench 三指标（Figure 8）总结</h4>
+                <span>数字级结论</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>每次工具调用前的 reasoning 更长：</b>约 253 tokens/call vs 190.5（+33%）。</li>
+                  <li><b>正确工具调用数更多：</b>总正确调用 676 vs 517（+30%）。</li>
+                  <li><b>完成任务步数更少：</b>总步数 1284 vs 1520（-15%）。</li>
+                </ul>
+                <p class="mini">这三条合在一起说明：ARTIST 不是“乱用工具”，而是更会在关键点调用工具，减少无效交互。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ablations / skeptical points -->
+        <section id="ablations" class="panel">
+          <div class="phd">
+            <div>
+              <h3>关键对照与可疑点：作为 reviewer 我会盯什么？</h3>
+              <p class="hint">论文有不少对比，但仍存在一些“未完全回答”的问题。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <div class="cols">
+              <div class="kpi">
+                <div class="t">最关键对照</div>
+                <div class="v">Base + Tools（Prompt） vs ARTIST</div>
+                <div class="d">证明“不是工具本身”，而是 RL 学到的工具策略。</div>
+              </div>
+              <div class="kpi">
+                <div class="t">潜在 confound</div>
+                <div class="v">更高推理预算 / 更长输出</div>
+                <div class="d">需要更严格控制：同 token budget 下是否仍领先？</div>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>我会问的 6 个“尖锐问题”</h4>
+                <span>reviewer mode</span>
+              </div>
+              <div class="acc-bd">
+                <ol class="list">
+                  <li><b>预算公平性：</b>数学训练允许 8000 tokens 输出，ARTIST 平均更长推理。对比 baseline 时是否严格对齐 max tokens / tool budget？</li>
+                  <li><b>奖励泄漏风险：</b>Format reward 是否让模型主要学会“写对标签”，从而放大可执行率，却不一定提升真正的策略？（需要更多消融：去掉 format reward 会怎样）</li>
+                  <li><b>工具执行奖励的副作用：</b>如果 model 发现“写少量安全代码 + print”更容易得分，是否会走向“保守但低信息”的工具调用？（需要分析 tool call 内容质量）</li>
+                  <li><b>函数调用训练数据很小：</b>只用 BFCL base 类别 100 个任务训练，是否足以支撑泛化？是否对某些 API schema 过拟合？</li>
+                  <li><b>与更接近的方法对比不足：</b>同期有 Retool/R1-Searcher/ReSearch 等 RL tool-use 工作，是否能做更直接的 apples-to-apples 比较？</li>
+                  <li><b>安全与失败恢复：</b>工具错误/环境噪声更强时（Tools Fail 类场景），ARTIST 的鲁棒性是否保持？论文主要展示了“能修错”的例子，但缺系统性 stress test。</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="callout">
+              <b>如果你要复现并扩展：</b>我建议做两类额外实验：
+              <ul class="list">
+                <li><b>Budget-matched：</b>固定每题最大 token、最大工具调用次数，比较 Pass@1 与工具效率。</li>
+                <li><b>Tool-noise stress：</b>引入工具静默错误、随机延迟、部分失败（参考 Tools Fail），看 self-correction 是否仍有效。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Review -->
+        <section id="review" class="panel">
+          <div class="phd">
+            <div>
+              <h3>我的锐评：这工作强在哪？弱在哪？怎么改会更像顶会？</h3>
+              <p class="hint">以“苛刻 reviewer”视角，给优点、缺点、以及可执行的改进路线。</p>
+            </div>
+          </div>
+          <div class="pbd">
+            <span class="badge good"><i></i>Strength</span>
+            <span class="badge warn"><i></i>Weakness</span>
+            <span class="badge bad"><i></i>Risk</span>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>优点（我认可的点）</h4>
+                <span>Strengths</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>问题抓得准：</b>“会推理”≠“会做事”。把 tool use 作为一等公民塞进 rollout，再用 RL 学策略，是合理且方向正确的。</li>
+                  <li><b>工程关键点清晰：</b>mask 工具输出 token 这一条很重要，避免训练被 deterministic 输出污染；这类细节往往决定能不能跑通。</li>
+                  <li><b>评测覆盖较广：</b>数学 + 函数调用两大域，且给了指标分析（工具调用数、推理长度、步数），能支撑“学到行为”的论点。</li>
+                  <li><b>效果强：</b>在 AMC/AIME/Olympiad 对 base 提升显著，并且能压过 GPT-4o（至少在这些基准）。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>缺点（我会扣分的点）</h4>
+                <span>Weaknesses</span>
+              </div>
+              <div class="acc-bd">
+                <ul class="list">
+                  <li><b>消融不够细：</b>format reward / tool execution reward / masking 策略分别贡献多少？目前读者只能“相信整体有效”。</li>
+                  <li><b>预算与公平性问题：</b>ARTIST 推理更长、工具更频繁。若不严格 budget-match，很难断言提升来自策略而不是“花更多算力”。</li>
+                  <li><b>函数调用训练规模偏小：</b>100 个训练任务对于“泛化到多 API、多 schema”来说可能不足，需要更多跨域评测或更大规模训练证明可扩展性。</li>
+                  <li><b>环境鲁棒性未系统评测：</b>现实工具经常 silent error、返回不一致、断链；论文缺少对“工具不可靠”的系统性实验。</li>
+                  <li><b>与同期工作对齐不够：</b>相关工作里提到 Retool/R1-Searcher 等，但缺直接对比（同基座、同工具、同预算）。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion open">
+              <div class="acc-hd">
+                <h4>我建议的改进方向（可执行路线）</h4>
+                <span>Actionable</span>
+              </div>
+              <div class="acc-bd">
+                <ol class="list">
+                  <li><b>做“组件级消融”：</b>分别去掉 Format / ToolExec / Masking，对比准确率、可执行率、工具调用质量。</li>
+                  <li><b>Budget-matched 主结果：</b>固定 token budget、tool budget、context window，报告 accuracy + efficiency（例如正确工具调用/总调用）。</li>
+                  <li><b>把 reward 做成“更策略化”的信号：</b>除了成功比例，还可奖励“信息增益”或“工具调用的必要性”（减少无效调用）。</li>
+                  <li><b>引入工具噪声与对抗：</b>模拟 Tools Fail：silent error、格式轻微变化、延迟与超时，评估 self-correction 稳定性。</li>
+                  <li><b>扩展到更真实环境：</b>WebArena/OS agent 等真正的 GUI 环境，以更强的交互复杂度验证“agentic RL”卖点。</li>
+                  <li><b>安全侧补齐：</b>加入 tool sandbox policy、拒绝与约束学习，避免 agent 学到“危险但得分高”的路径。</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="callout">
+              <b>总体评分（主观）：</b>方向正确、结果强、实现细节有价值；但在“严格对照、消融、鲁棒性与公平预算”上仍欠缺，属于“很有潜力但需要更完整实验”的工作。
+            </div>
+          </div>
+        </section>
+
+        <div class="footer">
+          <div>制作：Boom Biu · 交互式论文解读页面（单文件 index.html）</div>
+          <div>内容来源：arXiv:2505.01441v1（Microsoft Research，2025）</div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">✅ 已复制</div>
+
+  <script>
+    // Smooth scroll helper
+    function scrollToId(id){
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.scrollIntoView({behavior:"smooth", block:"start"});
+    }
+
+    // Tabs (motivation)
+    const tabButtons = document.querySelectorAll('.tab');
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const group = btn.parentElement;
+        const panel = group.closest('.panel');
+        group.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+        btn.classList.add('active');
+        // Only handle motivation tab panes (simple)
+        if(panel && panel.id === 'motivation'){
+          const key = btn.getAttribute('data-tab');
+          panel.querySelectorAll('.tabpane').forEach(p=>p.style.display='none');
+          const target = document.getElementById(key);
+          if(target) target.style.display='block';
+          // Re-typeset math after DOM change
+          if(window.MathJax && window.MathJax.typesetPromise){
+            window.MathJax.typesetPromise();
+          }
+        }
+      });
+    });
+
+    // Accordion
+    document.querySelectorAll('.accordion .acc-hd').forEach(hd => {
+      hd.addEventListener('click', () => {
+        hd.parentElement.classList.toggle('open');
+        if(window.MathJax && window.MathJax.typesetPromise){
+          window.MathJax.typesetPromise();
+        }
+      });
+    });
+
+    // Copy buttons
+    const toast = document.getElementById('toast');
+    function showToast(msg){
+      toast.textContent = msg || '✅ 已复制';
+      toast.classList.add('show');
+      setTimeout(()=>toast.classList.remove('show'), 1200);
+    }
+    document.querySelectorAll('.copy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-copy');
+        const el = document.getElementById(id);
+        if(!el) return;
+        try{
+          await navigator.clipboard.writeText(el.innerText);
+          showToast('✅ 已复制到剪贴板');
+        }catch(e){
+          showToast('⚠️ 复制失败（浏览器权限限制）');
+        }
+      });
+    });
+
+    // TOC active tracking + progress
+    const sections = Array.from(document.querySelectorAll('main section'));
+    const tocLinks = Array.from(document.querySelectorAll('#tocItems a'));
+    const progress = document.getElementById('progress');
+
+    function setActive(){
+      const y = window.scrollY + 120;
+      let activeId = sections[0]?.id;
+      for(const s of sections){
+        if(s.offsetTop <= y) activeId = s.id;
+      }
+      tocLinks.forEach(a => {
+        const href = a.getAttribute('href') || '';
+        const id = href.replace('#','');
+        a.classList.toggle('active', id === activeId);
+      });
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docH > 0 ? Math.min(100, Math.max(0, Math.round(window.scrollY / docH * 100))) : 0;
+      progress.textContent = pct + '%';
+    }
+    window.addEventListener('scroll', setActive, {passive:true});
+    window.addEventListener('load', setActive);
+
+    // Search (simple highlight)
+    const input = document.getElementById('q');
+    const content = document.getElementById('content');
+    let lastMarks = [];
+    function clearMarks(){
+      lastMarks.forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+      lastMarks = [];
+    }
+    function mark(text){
+      if(!text) return;
+      const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, null);
+      const needles = text.trim().split(/\s+/).filter(Boolean);
+      if(needles.length === 0) return;
+      const re = new RegExp(needles.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'), 'gi');
+
+      const nodes = [];
+      while(walker.nextNode()){
+        const node = walker.currentNode;
+        if(!node.nodeValue || node.nodeValue.trim().length===0) continue;
+        // skip code blocks to keep stable
+        if(node.parentElement && (node.parentElement.closest('pre') || node.parentElement.closest('code'))) continue;
+        nodes.push(node);
+      }
+      nodes.forEach(node => {
+        const v = node.nodeValue;
+        if(!re.test(v)) return;
+        const frag = document.createDocumentFragment();
+        let lastIndex = 0;
+        v.replace(re, (match, offset) => {
+          const before = v.slice(lastIndex, offset);
+          if(before) frag.appendChild(document.createTextNode(before));
+          const span = document.createElement('mark');
+          span.textContent = match;
+          span.style.background = 'rgba(245,158,11,.25)';
+          span.style.color = 'rgba(245,246,247,.95)';
+          span.style.border = '1px solid rgba(245,158,11,.25)';
+          span.style.borderRadius = '8px';
+          span.style.padding = '0 4px';
+          span.style.boxShadow = '0 10px 30px rgba(0,0,0,.25)';
+          frag.appendChild(span);
+          lastMarks.push(span);
+          lastIndex = offset + match.length;
+          return match;
+        });
+        const after = v.slice(lastIndex);
+        if(after) frag.appendChild(document.createTextNode(after));
+        node.parentNode.replaceChild(frag, node);
+      });
+    }
+
+    function onSearch(){
+      clearMarks();
+      const t = input.value;
+      if(t && t.trim().length>0){
+        mark(t);
+        showToast('🔎 已高亮匹配');
+      }
+      // re-typeset (marks won't affect math)
+      if(window.MathJax && window.MathJax.typesetPromise){
+        window.MathJax.typesetPromise();
+      }
+    }
+    input?.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ onSearch(); }
+    });
+
+    // Cmd+K focus search
+    window.addEventListener('keydown', (e)=>{
+      const isMac = navigator.platform.toUpperCase().includes('MAC');
+      if((isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase()==='k'){
+        e.preventDefault();
+        input?.focus();
+      }
+      if(e.key === 'Escape'){
+        input?.blur();
+      }
+    });
+
+    // Dense layout toggle (reduce paddings)
+    const denseBtn = document.getElementById('toggleDense');
+    let dense = false;
+    denseBtn?.addEventListener('click', ()=>{
+      dense = !dense;
+      document.documentElement.style.setProperty('--radius2', dense ? '18px' : '26px');
+      document.body.style.lineHeight = dense ? '1.45' : '1.55';
+      showToast(dense ? '🪄 已切换：更紧凑' : '🪄 已切换：更舒展');
+    });
+
+    // Math toggle (hide MathJax output to quickly skim text)
+    const mathBtn = document.getElementById('toggleMath');
+    let mathOn = true;
+    mathBtn?.addEventListener('click', ()=>{
+      mathOn = !mathOn;
+      document.querySelectorAll('.MathJax').forEach(el=>{
+        el.style.display = mathOn ? '' : 'none';
+      });
+      showToast(mathOn ? '∑ 已显示公式' : '∑ 已隐藏公式');
+    });
+  </script>
+</body>
+</html>
+"""
+
+out_path = Path("/mnt/data/index.html")
+out_path.write_text(html, encoding="utf-8")
+str(out_path)
